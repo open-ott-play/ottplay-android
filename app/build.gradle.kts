@@ -16,6 +16,31 @@ if (signingVariant != null || signingValues.values.any { it != null }) {
         "OTTPLAY_KEYSTORE must point to an existing absolute keystore path"
     }
 }
+
+// Robolectric's SDK-to-artifact map for the pinned org.robolectric:robolectric:4.17, limited to
+// the API levels the tests request with @Config(sdk = [...]). Bump these together with the
+// Robolectric version; an unknown version fails loudly instead of downloading at test time.
+// One configuration per artifact: a single configuration would resolve this one module to one
+// version and stage a single SDK jar.
+val robolectricSdkArtifacts = mapOf(
+    "28" to "9-robolectric-4913185-2-i7",
+    "30" to "11-robolectric-6757853-i7",
+    "35" to "15-robolectric-13954326-i7",
+)
+val robolectricSdkJars = robolectricSdkArtifacts.map { (api, version) ->
+    configurations.create("robolectricSdkApi$api") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        dependencies.add(project.dependencies.create("org.robolectric:android-all-instrumented:$version"))
+    }
+}
+val robolectricSdkJarDir = layout.buildDirectory.dir("robolectric-sdks")
+val syncRobolectricSdkJars = tasks.register<Sync>("syncRobolectricSdkJars") {
+    description = "Stage the Robolectric Android runtime jars for the offline test runtime."
+    robolectricSdkJars.forEach { from(it) }
+    into(robolectricSdkJarDir)
+}
+
 android {
     namespace = "play.ott.nativeapp"
     compileSdk = 37
@@ -72,12 +97,26 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     // The in-app picker must work offline after a Play installation in either language.
     bundle { language { enableSplit = false } }
-    testOptions { unitTests.isIncludeAndroidResources = true; animationsDisabled = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        animationsDisabled = true
+        unitTests.all { test ->
+            // Robolectric otherwise pulls its instrumented Android runtime jars straight from
+            // repo1.maven.org while the test workers start, with no retry and no shared cache.
+            // Anonymous CI downloaders get rate limited (HTTP 429) on those ~150 MB files, which
+            // fails every Robolectric class in its classMethod. Resolve them through Gradle
+            // instead (already a required, cached, retried dependency source) and run offline.
+            test.dependsOn(syncRobolectricSdkJars)
+            test.systemProperty("robolectric.offline", "true")
+            test.systemProperty("robolectric.dependency.dir", robolectricSdkJarDir.get().asFile.absolutePath)
+        }
+    }
 }
 tasks.matching { it.name == "prePreviewBuild" }.configureEach {
     doFirst { check(signingVariant == "preview") { "Preview requires its explicitly configured stable preview signing key" } }
 }
 kotlin { jvmToolchain(17) }
+
 dependencies {
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
