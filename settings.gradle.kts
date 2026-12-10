@@ -1,18 +1,21 @@
-pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+// Anonymous CI clients get rate limited (HTTP 429) by Maven Central, which broke both the
+// Robolectric runtime downloads and ordinary dependency resolution. Google publishes a read-only
+// mirror of Maven Central, so consult it first and keep Central only as a fallback for artifacts
+// the mirror has not picked up yet (Gradle falls through on 404, not on 429).
+pluginManagement {
+    repositories {
+        google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "mavenCentralMirror" }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "mavenCentralMirror" }
         mavenCentral()
-        // Robolectric needs three ~100-200 MB instrumented Android runtime jars. Anonymous CI
-        // clients get rate limited (HTTP 429) fetching them from Maven Central, so take those
-        // immutable artifacts from Google's official Maven Central mirror instead.
-        exclusiveContent {
-            forRepository {
-                maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "mavenCentralMirror" }
-            }
-            filter { includeModule("org.robolectric", "android-all-instrumented") }
-        }
     }
 }
 rootProject.name = "ottplay-android"
