@@ -35,7 +35,7 @@ def named_step(job, name):
 
 class WorkflowRoutingTests(unittest.TestCase):
     def test_public_prs_and_nonmain_runs_stay_hosted_even_in_k3s_mode(self):
-        for name in ['android.yml', 'release.yml']:
+        for name in ['android.yml']:
             for job, source in jobs(name).items():
                 match = re.search(r"(?:runs-on|runner): (\$\{\{ .*? \}\})", source)
                 if not match:
@@ -56,15 +56,12 @@ class WorkflowRoutingTests(unittest.TestCase):
                             with self.subTest(workflow=name, job=job, mode=mode, ref=ref, event=event):
                                 self.assertEqual(result, label if trusted else hosted)
 
-    def test_scope_build_emulator_signing_and_publication_use_separate_pools(self):
+    def test_scope_build_and_emulator_use_separate_pools(self):
         android = jobs("android.yml")
-        release = jobs("release.yml")
         self.assertEqual(set(android), {"scope", "build", "emulator", "ci-gate"})
-        self.assertEqual(set(release), {"build", "publish", "stable"})
         self.assertIn("runner: " + routed(GENERIC, "ubuntu-latest"), android["scope"])
         self.assertRegex(android["scope"], r"change-scope\.yml@[0-9a-f]{40}(?:[ \t]+#[^\n]*)?\n")
-        for job, label in ((android["build"], GENERIC), (android["emulator"], KVM),
-                           (release["build"], RELEASE), (release["publish"], RELEASE), (release["stable"], RELEASE)):
+        for job, label in ((android["build"], GENERIC), (android["emulator"], KVM)):
             self.assertIn("runs-on: " + routed(label, "ubuntu-24.04"), job)
             hardened = steps(job)
             self.assertRegex(hardened[0], r"uses: step-security/harden-runner@[0-9a-f]{40}(?:\s|$)")
@@ -77,7 +74,7 @@ class WorkflowRoutingTests(unittest.TestCase):
 
     def test_gate_always_checks_all_dependencies_on_the_existing_generic_pool(self):
         gate = jobs("android.yml")["ci-gate"]
-        self.assertIn("name: CI gate", gate)
+        self.assertIn("name: Integration gate", gate)
         self.assertIn("if: always()", gate)
         self.assertIn("needs: [scope, build, emulator]", gate)
         self.assertIn("runs-on: " + routed(GENERIC, "ubuntu-24.04"), gate)
@@ -101,7 +98,7 @@ class WorkflowRoutingTests(unittest.TestCase):
         self.assertLess(emulator.index("-accel-check"), emulator.index(":app:assembleDebug"))
 
     def test_every_android_setup_has_prior_selfhost_sdk_environment(self):
-        for filename in ("android.yml", "release.yml"):
+        for filename in ("android.yml",):
             for name, job in jobs(filename).items():
                 if "android-actions/setup-android@" not in job:
                     continue
@@ -113,7 +110,7 @@ class WorkflowRoutingTests(unittest.TestCase):
 
     def test_release_sha_and_full_matrix_admission_are_unchanged(self):
         android = jobs("android.yml")
-        release = jobs("release.yml")
+        release = jobs("release-build.yml")
         self.assertIn("name: Unit tests, lint and APKs", android["build"])
         self.assertIn("name: Instrumented tests · ${{ matrix.device }}", android["emulator"])
         for device in ("phone-api35", "androidtv-api36"):
@@ -121,15 +118,18 @@ class WorkflowRoutingTests(unittest.TestCase):
         self.assertIn("inputs.run_device_tests", android["emulator"])
         self.assertIn("github.event_name == 'merge_group'", android["emulator"])
         self.assertIn("needs: [scope, build]", android["emulator"])
-        self.assertIn("if: github.ref == 'refs/heads/main'", release["build"])
-        for command in ("check", "build"):
-            self.assertIn("scripts/release.py " + command, release["build"])
-        self.assertIn("scripts/release.py publish", release["publish"])
-        self.assertIn("needs: build", release["publish"])
-        self.assertIn('gh run download "$GITHUB_RUN_ID"', release["publish"])
-        cleanup = named_step(release["build"], "Remove signing material from the runner")
+        package = release["package"]
+        self.assertIn("runs-on: ubuntu-24.04", package)
+        self.assertNotIn("self-hosted", package)
+        matrix = named_step(package, "Require the exact-commit device matrix")
+        self.assertIn("scripts/release-matrix.py", matrix)
+        self.assertIn('--commit "$GITHUB_SHA"', matrix)
+        self.assertIn("scripts/build-release.py --channel \"$RELEASE_CHANNEL\"",
+                      named_step(package, "Test, lint, sign and verify the candidate"))
+        cleanup = named_step(package, "Remove signing material from the runner")
         self.assertIn("if: always()", cleanup)
         self.assertIn('"${RUNNER_TEMP:?}/ottplay-release-signing"', cleanup)
+        self.assertIn("scripts/stage_release_assets.py", package)
 
     def test_manual_admission_smokes_all_pools_without_secrets_or_hosted_bootstrap(self):
         source = (ROOT / ".github/workflows/runner-smoke.yml").read_text()

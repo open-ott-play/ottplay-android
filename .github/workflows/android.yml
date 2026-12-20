@@ -3,7 +3,6 @@ name: Android native
 on:
   push:
     branches: [main]
-  pull_request:
   merge_group:
   workflow_dispatch:
     inputs:
@@ -224,7 +223,7 @@ jobs:
           retention-days: ${{ job.status == 'success' && 1 || 3 }}
 
   ci-gate:
-    name: CI gate
+    name: Integration gate
     if: always()
     needs: [scope, build, emulator]
     runs-on: ${{ vars.CI_RUNNER_MODE == 'k3s' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'ottplay-k3s-linux-x64' || 'ubuntu-24.04' }}
