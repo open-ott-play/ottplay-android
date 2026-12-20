@@ -1,0 +1,95 @@
+{
+  "repository": "open-ott-play/ottplay-android",
+  "mode": "release",
+  "default_branch": "main",
+  "visibility": "public",
+  "version_file": "version.properties",
+  "artifact_pattern": "release-assets*",
+  "validation_workflows": [
+    "ci.yml",
+    "codeql.yml",
+    "dependency-review.yml",
+    "toolkit-drift.yml"
+  ],
+  "local_checks": [
+    "python3 -m unittest discover -s scripts/tests -v",
+    "python3 scripts/validate-store-assets.py --require-screenshots",
+    "python3 scripts/validate-localization.py",
+    "python3 fuzz/build.py replay",
+    "./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+  ],
+  "notes": [
+    "Preview and stable ship one Android application ID and one signing certificate: the preview application play.ott.foss.nativeapp.preview. Stable promotes the qualified RC bytes without rebuilding them, so the tested APK and AAB are the published ones.",
+    "The commit's host, phone API 35 and Android TV API 36 jobs must have succeeded before any candidate is built or promoted; scripts/release-matrix.py reads that evidence and refuses without it.",
+    "No Google Play submission happens here. The separate production application (play.ott.foss.nativeapp) is not part of this pipeline; it has never been published and no release signing identity is configured for it.",
+    "versionCode is the candidate's allocated native build number, so it exceeds every published preview counter without a hand edit; versionName keeps the released base because Android's own build asserts three integers.",
+    "Signed artifacts keep their names and contents: ottplay-native-<version>.apk and .aab. The Android build sidecar and its checksums carry the certificate fingerprint and the validated matrix run."
+  ],
+  "versioning": {
+    "schema": 1,
+    "promotion": "promote-bytes",
+    "files": [
+      {
+        "path": "version.properties",
+        "format": "properties",
+        "field": "versionName",
+        "value": "base"
+      },
+      {
+        "path": "version.properties",
+        "format": "properties",
+        "field": "versionCode",
+        "value": "build"
+      }
+    ],
+    "build_number_floor": 13,
+    "artifacts": [
+      {
+        "path": "ottplay-native-*-build.json",
+        "format": "json",
+        "field": "versionName",
+        "value": "base"
+      },
+      {
+        "path": "ottplay-native-*-build.json",
+        "format": "json",
+        "field": "versionCode",
+        "value": "build"
+      }
+    ],
+    "required_build_receipts": [
+      "release-inputs-package.json"
+    ],
+    "toolkit_revision": "e05fbe4776cd87e2ee95904a5f64e8c4f339b5c1"
+  },
+  "fuzzing": {
+    "toolkit_ref": "e05fbe4776cd87e2ee95904a5f64e8c4f339b5c1"
+  },
+  "build_secrets": [
+    "PREVIEW_SIGNING_KEYSTORE_BASE64",
+    "PREVIEW_SIGNING_STORE_PASSWORD",
+    "PREVIEW_SIGNING_KEY_ALIAS",
+    "PREVIEW_SIGNING_KEY_PASSWORD",
+    "PREVIEW_SIGNING_CERT_SHA256"
+  ],
+  "single_entry_ci": true,
+  "change_scope": {
+    "documentation_paths": [
+      "store/README.md",
+      "GOVERNANCE.md",
+      "ROADMAP.md"
+    ],
+    "required_paths": [
+      "docs/privacy-policy.md",
+      "CHANGELOG.md"
+    ],
+    "always_validate_workflows": [
+      "codeql.yml"
+    ]
+  },
+  "release_notes": "CHANGELOG.md",
+  "release_concurrency": {
+    "queue": "single"
+  },
+  "toolkit_revision": "e05fbe4776cd87e2ee95904a5f64e8c4f339b5c1"
+}

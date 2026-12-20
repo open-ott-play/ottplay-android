@@ -1,22 +1,31 @@
 # Signed builds and publication
 
-The version is stored in `version.properties`: currently `0.2.1`, `versionCode=7`. Increase the version code before every new published preview or production release. The workflow does not move an existing tag, replace a release or overwrite assets.
+The version lives in `version.properties`, which the release pipeline owns:
+`versionName` is the released base and `versionCode` is the candidate's allocated
+build number, so a release never begins with a hand-edited counter.
 
-Preview and stable share one Android package ID and certificate. The optional
-production application has a separate identity:
+Releases are cut by the estate's release pipeline, not by a derived tag.
+`.github/workflows/release-pipeline.yml` is generated from `.release-policy.json`
+and takes a `channel` input:
 
-- **Preview:** `play.ott.foss.nativeapp.preview`, an R8-optimized APK and a signed AAB; next tag `v0.2.1-preview.7`. The final tag component is the `versionCode`. New previews are GitHub prereleases for testing, with no store submission. The previous [v0.2.1-preview.6](https://github.com/open-ott-play/ottplay-android/releases/tag/v0.2.1-preview.6) was promoted to stable without changing its signed assets.
-- **Stable:** the exact qualified preview APK/AAB, promoted from prerelease to the
-  latest stable GitHub Release. It updates the existing preview installation with
-  the same package ID and signing certificate. The historical tag and Android
-  `versionName` keep their `preview` text; only the release's status and notes change.
-- **Production:** `play.ott.foss.nativeapp`, APK and AAB signed with an explicitly supplied production/upload key; next tag `v0.2.1`. Missing production secrets stop the workflow. Preview/debug key fallback and unsigned APK publication are prohibited.
+1. `beta` builds a candidate prerelease `vX.Y.Z-beta.N` from `main`.
+2. `rc` builds a candidate prerelease `vX.Y.Z-rc.N` from the same source and runs
+   the fuzzing campaign the RC gate declares.
+3. `stable` promotes one checked `vX.Y.Z-rc.N` to `vX.Y.Z`, copying its verified
+   bytes without rebuilding.
 
-Both channels enforce HTTPS for remote sources, provider APIs, artwork, EPG, media segments and DRM requests, including redirects. The separate `full` build uses application ID `play.ott.foss.nativeapp.full` and permits HTTP for legacy personal sources. It is built with `./gradlew :app:assembleFull` and is not a Play submission artifact. Debug also permits HTTP for local test fixtures and is not publishable.
+Every candidate is built from a frozen version plan, signed with the one
+configured preview identity, and verified after signing. All channels use one
+Android application ID and certificate: the preview application
+`play.ott.foss.nativeapp.preview`. Stable installs over an older preview and keeps
+its data because the package ID and certificate are unchanged and `versionCode`
+increases. A separately signed production application
+(`play.ott.foss.nativeapp`) is not part of this pipeline, has never been
+published, and has no configured signing identity.
 
-When upgrading from an older build, cached catalogs containing private HTTP headers require a successful refresh before playback. The app displays a refresh instruction and preserves the encrypted old rows, source settings and preferences. This establishes the permitted server for each credential-bearing header; explicit per-entry playlist headers can target the entry's media origin, while source-level headers stay scoped to the source server.
-
-The preview installs alongside the earlier 0.1.0 app. Because its package ID differs, Android does not transfer the database or Keystore automatically: export sources from the old version and import the file into the preview. The export contains plaintext credentials; keep it local. Later previews can update an existing preview when the same signing key is retained and `versionCode` increases.
+Publication requires the exact commit's host, phone API 35 and Android TV API 36
+jobs. `scripts/release-matrix.py` reads that evidence from the integration runs
+and refuses without it; a green host job alone never authorizes a release.
 
 ## HTTPS certificate compatibility
 
@@ -115,41 +124,41 @@ Output is written to `build/distributions/<tag>/`: signed `.apk` and `.aab` file
 
 ## Releasing through GitHub Actions
 
-The normal delivery path for the current application is **preview → stable**.
-`production` remains available for a separately configured application; it does
-not replace an installed preview.
+The normal delivery path is **beta → rc → stable**, dispatched from the Actions
+tab (`Release pipeline`) or from the local CLI:
 
-1. Commit the new version and all changes to `main`. **Android native** automatically runs host, phone API 35 and real Android TV API 36 jobs on pushes to `main` and merge-queue commits, except for proven documentation-only changes. Ordinary PR updates run host checks without the emulator matrix. Wait for all three jobs on the exact release commit. If its automatic run was skipped, run **Android native** manually with `run_device_tests=true`; skipped jobs cannot qualify a release. PR and merge-queue runs validate changes but cannot satisfy the publication gate. Ordinary APK artifacts and successful reports expire after one day, and failed/cancelled reports after three; the gate uses successful job records, not downloadable artifacts. Signed release artifacts and reports keep their 30-day retention, and published APK/AAB assets remain attached to the GitHub Release.
-2. Confirm that the five signing secrets for the selected channel are configured. Run **Signed Android release** manually on `main` and select `preview` or `production`.
-3. The workflow checks a clean checkout, matching SHA, an unused tag, increasing version/code and a successful full matrix on the same commit. It then repeats host tests/lint, builds and verifies both signatures, and produces checksums.
-4. The key is decoded only into a private temporary runner directory and removed in an `always()` step. Configuration cache is disabled for signed builds. Artifacts contain release files and reports, not the keystore. The build job has read-only repository access.
-5. A separate publish job with `contents: write` downloads only this run's verified assets; it receives no signing secrets. Checks are repeated before publication. A new Git ref is created atomically, a draft release is created with all assets, and the release is then published. A preview is marked as a prerelease and does not become the latest production release.
+```bash
+python3 scripts/release.py beta --version 0.3.0
+python3 scripts/release.py rc   --version 0.3.0
+python3 scripts/release.py stable --rc v0.3.0-rc.1
+```
 
-The script enforces append-only behaviour within its pipeline. It does not change GitHub repository rules or prevent an administrator from manually changing a tag or release. The owner can enable GitHub immutable releases or tag rules for that protection. If upload/publication stops after creating the tag or draft, another run refuses to overwrite it: investigate the cause, then use a new version or explicitly manage the unfinished draft manually.
+1. Push the reviewed source and CHANGELOG section to `main`. **Android native**
+   runs host, phone API 35 and Android TV API 36 jobs on pushes to `main` and
+   merge-queue commits, except for proven documentation-only changes. Ordinary PR
+   updates run the host gate without the emulator matrix.
+2. Dispatch `beta`. The pipeline runs the quality gate, freezes the plan, builds
+   and signs the APK/AAB, and publishes the prerelease with the pipeline's own
+   manifest, checksums and provenance.
+3. Dispatch `rc` for the tested base. The RC additionally runs the fuzzing
+   campaign declared in `.github/fuzz.json`.
+4. Dispatch `stable` with `rc_tag` set to the accepted RC. The promotion verifies
+   the RC's evidence and every payload checksum, then publishes `vX.Y.Z` from the
+   same bytes. Nothing is rebuilt, so the tested APK and AAB are the released
+   ones.
 
-### Promote the current preview to stable
+Signing material is decoded only into private runner storage and removed in an
+`always()` step; the build job has read-only repository access. The release body
+comes from `CHANGELOG.md`, whose section for the released base version must
+include `### Upgrade` and `### Security` guidance.
 
-After the preview workflow has completed successfully, run **Signed Android
-release** again on `main` with `channel=stable`. Keep `main` at the qualified
-preview commit until promotion completes. The job checks the full device matrix,
-the preview tag, package/version/certificate, and the successful signed-build run
-and attempt recorded in its manifest. It downloads both the published assets and
-the original workflow artifact and requires identical bytes, sizes and checksums.
-It then marks that same GitHub Release stable and latest, preserving its tag and
-every asset. No keystore or password is loaded, and no APK/AAB is rebuilt.
+Install the APK with `adb install -r <apk>`. An AAB is not installable directly.
+Signing an APK and AAB does not publish them to Google Play: store policies, Play
+Console, ownership of the production identity and physical-device validation
+remain separate steps. See [Android app signing](https://developer.android.com/studio/publish/app-signing).
 
-Promote within the signed artifact's 30-day retention. If the artifact has expired,
-the source has changed, or an older preview lacks run provenance, publish and
-qualify a new preview with a higher version code. The job fails rather than
-claiming that different or unavailable bytes were verified. Release operations
-share a concurrency group so building and promotion cannot race each other.
-
-Install the stable APK with `adb install -r <apk>`. It updates earlier previews
-signed by the same certificate without uninstalling or migrating app data; when
-that exact preview is already installed, the bytes are already the stable build.
-Keep the signing key for all future preview and stable updates. The separate
-production package remains an independent app.
-
-Signing an APK and AAB does not publish them to Google Play. With Play App Signing, the AAB is signed with an upload key and Google signs user APKs with the app signing key; an APK signed with the upload key may not update an app installed from Play. Store policies, Play Console, ownership of the production identity and physical-device validation remain separate steps. See [Android app signing](https://developer.android.com/studio/publish/app-signing) and the [GitHub Releases API](https://docs.github.com/en/rest/releases/releases).
-
-Release tooling checks: `python3 -m unittest discover -s scripts/tests` and `actionlint .github/workflows/release.yml`. They verify rejection of missing signing configuration, production fallback, reused tags/codes and a missing successful full device matrix. Each signed build also verifies the actual signatures.
+Release tooling checks: `python3 -m unittest discover -s scripts/tests`,
+`python3 scripts/workflow_contracts.py` and
+`python3 -m unittest discover -s .github/release-tests -p 'test_*.py'`. They cover
+the frozen-plan identity, refused signing configurations, the required device
+matrix, the staged asset set and the pipeline contracts.

@@ -1,0 +1,109 @@
+name: Build preview release assets
+"on":
+  workflow_call:
+    secrets:
+      PREVIEW_SIGNING_KEYSTORE_BASE64:
+        required: true
+      PREVIEW_SIGNING_STORE_PASSWORD:
+        required: true
+      PREVIEW_SIGNING_KEY_ALIAS:
+        required: true
+      PREVIEW_SIGNING_KEY_PASSWORD:
+        required: true
+      PREVIEW_SIGNING_CERT_SHA256:
+        required: true
+    inputs:
+      version:
+        description: Committed base version, without a v prefix or channel suffix
+        required: true
+        type: string
+      channel:
+        description: nightly, beta or rc; stable promotes existing RC bytes
+        required: true
+        type: string
+      release_plan_artifact:
+        description: Frozen version plan artifact allocated by the release workflow
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  package:
+    name: Sign and verify APK and AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RELEASE_CHANNEL: ${{ inputs.channel }}
+      PYTHONDONTWRITEBYTECODE: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download the frozen release version plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.release_plan_artifact }}
+          path: .
+      - name: Apply the frozen release identity
+        run: python3 scripts/apply_release_plan.py --root . --plan .release-plan.json
+      - name: Require the exact-commit device matrix
+        run: python3 scripts/release-matrix.py --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --wait-minutes 30
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+      - name: Install compile SDK and signature tools
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+      - name: Load the configured preview signing identity
+        env:
+          PREVIEW_SIGNING_KEYSTORE_BASE64: ${{ secrets.PREVIEW_SIGNING_KEYSTORE_BASE64 }}
+          PREVIEW_SIGNING_STORE_PASSWORD: ${{ secrets.PREVIEW_SIGNING_STORE_PASSWORD }}
+          PREVIEW_SIGNING_KEY_ALIAS: ${{ secrets.PREVIEW_SIGNING_KEY_ALIAS }}
+          PREVIEW_SIGNING_KEY_PASSWORD: ${{ secrets.PREVIEW_SIGNING_KEY_PASSWORD }}
+          PREVIEW_SIGNING_CERT_SHA256: ${{ secrets.PREVIEW_SIGNING_CERT_SHA256 }}
+        run: python3 scripts/ci-prepare-signing.py
+      - name: Test, lint, sign and verify the candidate
+        run: python3 scripts/build-release.py --channel "$RELEASE_CHANNEL"
+      - name: Remove signing material from the runner
+        if: always()
+        run: rm -rf -- "${RUNNER_TEMP:?}/ottplay-release-signing"
+      - name: Verify and stage the versioned release assets
+        env:
+          RELEASE_ASSET_TARGET: package
+          RELEASE_ASSET_PATTERN_0: build/distributions/*/*
+        run: python3 scripts/stage_release_assets.py --target "$RELEASE_ASSET_TARGET" --pattern "$RELEASE_ASSET_PATTERN_0"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: release-assets/package/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload validation reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-release-validation-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            core/build/test-results/
+            app/build/test-results/
+            app/build/reports/lint-results-*.xml
+            app/build/outputs/mapping/
+          if-no-files-found: warn
+          retention-days: 30
