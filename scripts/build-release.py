@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / ".release-plan.json"
+EVIDENCE = ROOT / ".release-inputs.json"
 APPLICATION_ID = "play.ott.foss.nativeapp.preview"
 SIGNING_VARIABLES = (
     "OTTPLAY_KEYSTORE",
@@ -79,7 +80,7 @@ def owned_version_paths():
 
 def validate_source():
     """Refuse a checkout that is not the planned commit or carries other edits."""
-    owned = owned_version_paths()
+    owned = owned_version_paths() | {PLAN.name, EVIDENCE.name}
     changed = []
     for line in git("status", "--porcelain").splitlines():
         if line.strip() and line[3:].split(" -> ")[-1].strip('"') not in owned:
