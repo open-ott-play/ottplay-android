@@ -82,11 +82,14 @@ def validate_source():
     """Refuse a checkout that is not the planned commit or carries other edits."""
     owned = owned_version_paths() | {PLAN.name, EVIDENCE.name}
     changed = []
-    for line in git("status", "--porcelain").splitlines():
-        if line.strip() and line[3:].split(" -> ")[-1].strip('"') not in owned:
-            changed.append(line[3:])
+    for line in run("git", "status", "--porcelain", capture=True).splitlines():
+        if not line.strip():
+            continue
+        path = line[3:].split(" -> ")[-1].strip('"')
+        if path not in owned:
+            changed.append(path)
     if changed:
-        raise ValueError("Release requires the frozen-plan overlay alone; changed: " + ", ".join(changed))
+        raise ValueError("Release requires the frozen-plan overlay alone; changed: " + ", ".join(sorted(changed)))
     if os.environ.get("GITHUB_SHA") and os.environ["GITHUB_SHA"] != git("rev-parse", "HEAD"):
         raise ValueError("Checked-out commit differs from the workflow commit")
 
