@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   scope:
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/change-scope.yml@e8b0536b182b59bd2fda23bfc835dbca098755fd # main
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/change-scope.yml@e05fbe4776cd87e2ee95904a5f64e8c4f339b5c1 # main
     with:
       runner: ${{ vars.CI_RUNNER_MODE == 'k3s' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'ottplay-k3s-linux-x64' || 'ubuntu-latest' }}
       force-full: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
