@@ -38,6 +38,11 @@ def git(*args):
     return run("git", *args, capture=True).strip()
 
 
+def git_status():
+    """Porcelain status, unstripped: its first two columns are the status."""
+    return run("git", "status", "--porcelain", capture=True)
+
+
 def release_plan():
     """Read the frozen identity; the channel and version must agree with it."""
     plan = json.loads(PLAN.read_text())
@@ -82,7 +87,7 @@ def validate_source():
     """Refuse a checkout that is not the planned commit or carries other edits."""
     owned = owned_version_paths() | {PLAN.name, EVIDENCE.name}
     changed = []
-    for line in run("git", "status", "--porcelain", capture=True).splitlines():
+    for line in git_status().splitlines():
         if not line.strip():
             continue
         path = line[3:].split(" -> ")[-1].strip('"')

@@ -91,19 +91,29 @@ class SourceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / ".release-policy.json").write_text(self.OWNED)
-            outputs = {"status --porcelain": status, "rev-parse HEAD": head}
+            outputs = {"rev-parse HEAD": head}
             environment = {"GITHUB_SHA": sha} if sha else {}
             with patch.object(release, "ROOT", root), \
+                    patch.object(release, "git_status", return_value=status), \
                     patch.object(release, "git", side_effect=lambda *args: outputs[" ".join(args)]), \
                     patch.dict(os.environ, environment, clear=True):
                 release.validate_source()
 
     def test_the_plan_overlay_is_the_only_allowed_change(self):
         self.check(" M version.properties\n")
+        self.check(" M version.properties\n?? .release-plan.json\n?? .release-inputs.json\n")
+
+    def test_the_first_status_line_is_read_with_its_status_columns(self):
+        """The status column of line one carries a leading space, and it is load-bearing."""
+        self.check(" M version.properties\n")
+        with self.assertRaisesRegex(ValueError, "changed: app/src/main/App.kt"):
+            self.check(" M app/src/main/App.kt\n")
 
     def test_any_other_change_or_commit_is_refused(self):
         with self.assertRaisesRegex(ValueError, "frozen-plan overlay alone"):
             self.check(" M version.properties\n M app/src/main/App.kt\n")
+        with self.assertRaisesRegex(ValueError, "frozen-plan overlay alone"):
+            self.check("?? scratch.txt\n")
         with self.assertRaisesRegex(ValueError, "differs from the workflow commit"):
             self.check("", head="b" * 40, sha="c" * 40)
 
