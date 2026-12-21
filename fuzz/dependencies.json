@@ -74,17 +74,17 @@
     ]
   },
   {
-    "path": "org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.12.0/kotlinx-serialization-json-jvm-1.12.0.jar",
-    "sha256": "879eb73e46cb63253ab0fa7cca4448f5c96bca1a16ff377abcb71ebab60e0631",
-    "bytes": 306230,
+    "path": "org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.13.0/kotlinx-serialization-json-jvm-1.13.0.jar",
+    "sha256": "389b0dd9b4b952db889c160a2478b1cbe54680804f5315756108389dbe9df251",
+    "bytes": 300818,
     "roles": [
       "runtime"
     ]
   },
   {
-    "path": "org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.12.0/kotlinx-serialization-core-jvm-1.12.0.jar",
-    "sha256": "bcfddcac76159058ba0953af05938c17111d238cd41be7191874656454d62f1a",
-    "bytes": 416396,
+    "path": "org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.13.0/kotlinx-serialization-core-jvm-1.13.0.jar",
+    "sha256": "db2eb98f585a408970ce726af9dfbaccbdfe5df498ccd9dba9918d208974302d",
+    "bytes": 416403,
     "roles": [
       "runtime"
     ]
