@@ -60,10 +60,10 @@
     "required_build_receipts": [
       "release-inputs-package.json"
     ],
-    "toolkit_revision": "e05fbe4776cd87e2ee95904a5f64e8c4f339b5c1"
+    "toolkit_revision": "f10f62feadea0fa8670766793ffb25f74f89eb7b"
   },
   "fuzzing": {
-    "toolkit_ref": "e05fbe4776cd87e2ee95904a5f64e8c4f339b5c1"
+    "toolkit_ref": "f10f62feadea0fa8670766793ffb25f74f89eb7b"
   },
   "build_secrets": [
     "PREVIEW_SIGNING_KEYSTORE_BASE64",
@@ -91,5 +91,5 @@
   "release_concurrency": {
     "queue": "single"
   },
-  "toolkit_revision": "e05fbe4776cd87e2ee95904a5f64e8c4f339b5c1"
+  "toolkit_revision": "f10f62feadea0fa8670766793ffb25f74f89eb7b"
 }
