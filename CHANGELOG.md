@@ -5,6 +5,20 @@ file is the release body: the release pipeline publishes the section for the
 released base version, so a version's section must exist before its first
 candidate.
 
+## [0.3.1] - Unreleased
+
+### Changed
+
+- chore(deps): update github actions and reusable workflows (#211)
+
+### Upgrade
+
+TODO(release-owner)
+
+### Security
+
+TODO(release-owner)
+
 ## [0.3.0] - 2026-12-20
 
 ### Changed
