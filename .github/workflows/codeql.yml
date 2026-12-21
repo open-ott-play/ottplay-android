@@ -63,7 +63,7 @@ jobs:
           packages: platform-tools
       - name: Install compile SDK
         if: matrix.language == 'java-kotlin'
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "platform-tools"
 
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL

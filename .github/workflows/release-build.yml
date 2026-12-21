@@ -70,7 +70,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Install compile SDK and signature tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "platform-tools"
       - name: Load the configured preview signing identity
         env:
           PREVIEW_SIGNING_KEYSTORE_BASE64: ${{ secrets.PREVIEW_SIGNING_KEYSTORE_BASE64 }}

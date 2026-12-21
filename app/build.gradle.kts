@@ -25,7 +25,7 @@ if (signingVariant != null || signingValues.values.any { it != null }) {
 val robolectricSdkArtifacts = mapOf(
     "28" to "9-robolectric-4913185-2-i7",
     "30" to "11-robolectric-6757853-i7",
-    "35" to "15-robolectric-13954326-i7",
+    "35" to "15-robolectric-14663667-2-i7",
 )
 val robolectricSdkJars = robolectricSdkArtifacts.map { (api, version) ->
     configurations.create("robolectricSdkApi$api") {
@@ -43,7 +43,11 @@ val syncRobolectricSdkJars = tasks.register<Sync>("syncRobolectricSdkJars") {
 
 android {
     namespace = "play.ott.nativeapp"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     defaultConfig {
         applicationId = "play.ott.foss.nativeapp"
         minSdk = 26

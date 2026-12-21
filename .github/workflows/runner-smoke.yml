@@ -32,7 +32,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Install compile SDK and signature tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "platform-tools"
       - name: Validate workflow and release contracts without secrets
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Verify the provisioned image isolation and network access
@@ -63,7 +63,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Install compile SDK and signature tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "platform-tools"
       - name: Validate workflow and release contracts without secrets
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Install and verify accelerated emulator
@@ -98,7 +98,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Install compile SDK and signature tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "platform-tools"
       - name: Validate workflow and release contracts without secrets
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Check publication and signature tools without a signing key
