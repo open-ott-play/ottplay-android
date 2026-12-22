@@ -73,6 +73,19 @@
         "plugin.compose",
         "plugin.serialization"
       ],
+      "description": [
+        "Hold the Kotlin compiler below CodeQL's extractor ceiling. The java-kotlin",
+        "analysis compiles :core, and any compiler at or above 2.4.30 aborts the",
+        "build with 'Kotlin version 2.5.0 is too recent. CodeQL currently supports",
+        "versions below 2.4.30' (open-ott-play/ottplay-android#216, run 50935457305),",
+        "which reddens check-1 / Analyze (java-kotlin) and the CI gate on every head.",
+        "The bound is compiled into the extractor, so a newer CodeQL bundle does not",
+        "lift it: raise this hold together with a CodeQL release that supports the",
+        "newer Kotlin, and carry fuzz/dependencies.json - which",
+        "scripts/tests/test_fuzz_contract.py compares against the app's resolved",
+        "compiler closure - with the same bump."
+      ],
+      "allowedVersions": ">=2.4.21 <2.4.30",
       "groupName": "kotlin",
       "groupSlug": "kotlin",
       "separateMajorMinor": false,
